@@ -2,12 +2,13 @@
 # Dante SOCKS5 一键搭建脚本
 # 适用：Ubuntu 24.04 (apt)，甲骨文 / RackNerd VPS
 # 用法：
-#   sudo bash socks5-dante-setup.sh [用户名] [密码] [端口]
+#   sudo bash socks5.sh [用户名] [密码] [端口]
 #   不填则用户名、密码、端口全部随机生成；填了就用填的
+#   运行后显示菜单：1 安装 socks5，2 服务管理，0 退出
 # 示例：
-#   sudo bash socks5-dante-setup.sh
-#   sudo bash socks5-dante-setup.sh myuser mypass123 1080
-# 装好后可用 socks5 命令管理：
+#   sudo bash socks5.sh
+#   sudo bash socks5.sh myuser mypass123 1080
+# 装好后也可用 socks5 命令管理：
 #   socks5 info / status / start / stop / restart / add / del / list / uninstall
 set -e
 
@@ -21,6 +22,14 @@ error() { echo -e "${RED}[x]${NC} $*"; exit 1; }
 if [ "$(id -u)" -ne 0 ]; then
     error "请用 root 或 sudo 运行：sudo bash $0"
 fi
+
+# 命令行参数（安装时用作用户名/密码/端口，不填则随机生成）
+ARG_USER="${1:-}"
+ARG_PASS="${2:-}"
+ARG_PORT="${3:-}"
+
+# ---------- 安装 socks5 ----------
+install_socks5() {
 
 # ---------- 参数（不填则全部随机生成） ----------
 rand_str() { # $1=长度，生成小写字母+数字
@@ -40,9 +49,9 @@ rand_port() {
     done
 }
 
-PROXY_USER="${1:-}"
-PROXY_PASS="${2:-}"
-PROXY_PORT="${3:-}"
+PROXY_USER="${ARG_USER:-}"
+PROXY_PASS="${ARG_PASS:-}"
+PROXY_PORT="${ARG_PORT:-}"
 
 if [ -z "$PROXY_USER" ]; then
     PROXY_USER="u$(rand_str 8)"
@@ -371,3 +380,68 @@ echo "    socks5 del         # 删除用户"
 echo "    socks5 list        # 查看用户列表"
 echo "    socks5 uninstall   # 一键卸载"
 echo "=============================================="
+}
+
+# ---------- 服务管理子菜单 ----------
+service_menu() {
+    if ! command -v socks5 >/dev/null 2>&1; then
+        echo "socks5 管理命令未安装，请先选 1 安装 socks5"
+        return 0
+    fi
+    while true; do
+        echo
+        echo "=============================================="
+        echo "  SOCKS5 服务管理"
+        echo "=============================================="
+        echo "  1. 查看连接信息"
+        echo "  2. 查看服务状态"
+        echo "  3. 启动服务"
+        echo "  4. 停止服务"
+        echo "  5. 重启服务"
+        echo "  6. 添加用户"
+        echo "  7. 删除用户"
+        echo "  8. 查看用户列表"
+        echo "  9. 一键卸载"
+        echo "  0. 返回主菜单"
+        echo "=============================================="
+        read -rp "请输入选项 [0-9]: " choice
+        case "$choice" in
+            1) socks5 info || true ;;
+            2) socks5 status || true ;;
+            3) socks5 start || true ;;
+            4) socks5 stop || true ;;
+            5) socks5 restart || true ;;
+            6) socks5 add || true ;;
+            7) socks5 del || true ;;
+            8) socks5 list || true ;;
+            9) socks5 uninstall || true ;;
+            0) return 0 ;;
+            *) echo "无效选项，请重新输入" ;;
+        esac
+        echo
+        read -rp "按回车继续..." _ || true
+    done
+}
+
+# ---------- 主菜单 ----------
+main_menu() {
+    while true; do
+        echo
+        echo "=============================================="
+        echo "  SOCKS5 一键脚本"
+        echo "=============================================="
+        echo "  1. 安装 socks5"
+        echo "  2. 服务管理"
+        echo "  0. 退出脚本"
+        echo "=============================================="
+        read -rp "请输入选项 [0-2]: " choice
+        case "$choice" in
+            1) install_socks5 || warn "安装失败，请检查上面的错误" ;;
+            2) service_menu ;;
+            0) echo "退出"; exit 0 ;;
+            *) echo "无效选项，请重新输入" ;;
+        esac
+    done
+}
+
+main_menu
